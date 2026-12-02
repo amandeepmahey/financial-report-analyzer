@@ -1,0 +1,7 @@
+Department,Category,Quarter,Budget_USD,Actual_USD,Variance_USD
+Engineering,Cloud Compute & GPUs,Q1-2025,2400000,2550000,-150000
+Engineering,Salaries & Benefits,Q1-2025,5100000,5020000,80000
+Sales,Enterprise Campaigns,Q2-2025,1800000,1740000,60000
+Marketing,Events & Conferences,Q2-2025,950000,1080000,-130000
+G&A,Legal & Audit,Q3-2025,620000,615000,5000
+Engineering,Cloud Compute & GPUs,Q4-2025,2700000,2890000,-190000
