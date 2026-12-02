@@ -90,7 +90,7 @@ DEBUG=True
 ALLOWED_HOSTS=localhost,127.0.0.1
 
 GEMINI_API_KEY=your-google-ai-studio-api-key
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 
 DATABASE_URL=
 EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
@@ -104,7 +104,7 @@ CHAT_RATE_LIMIT_PER_MINUTE=20
 ```
 
 #### Changing the Gemini Model
-Update `GEMINI_MODEL` in `.env` to any supported Google AI Studio model (for example `gemini-2.5-flash` or `gemini-2.5-pro`). No code changes are required.
+Update `GEMINI_MODEL` in `.env` to any supported Google AI Studio model (for example `gemini-3.5-flash-lite`). No code changes are required.
 
 ### 4. Run Database Migrations
 
