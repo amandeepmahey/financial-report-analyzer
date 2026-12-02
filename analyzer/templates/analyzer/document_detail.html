@@ -1,0 +1,87 @@
+{% extends "analyzer/base.html" %}
+{% block title %}{{ document.original_name }} | Financial Report Analyzer{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{{ document.original_name }}</h1>
+        <p class="page-subtitle">
+            <span class="badge badge-type">{{ document.file_type }}</span> &middot;
+            {{ document.file_size_display }} &middot;
+            Uploaded {{ document.uploaded_at|date:"M d, Y H:i" }}
+        </p>
+    </div>
+    <div style="display:flex; gap:8px;">
+        {% if document.processing_status == "indexed" %}
+        <a href="{% url 'analyzer:chat' %}?doc={{ document.id }}" class="btn btn-primary">Analyze in Chat</a>
+        {% endif %}
+        <form method="post" action="{% url 'analyzer:document_delete' document.id %}" onsubmit="return confirm('Delete this document and its indexed vectors?');" style="margin:0;">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{% url 'analyzer:documents' %}">
+            <button type="submit" class="btn btn-danger">Delete Document</button>
+        </form>
+    </div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-label">Processing Status</div>
+        <div class="stat-value" style="font-size:1.25rem; margin-top:10px;">
+            <span class="badge badge-{{ document.processing_status }}">{{ document.processing_status }}</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Chunks Indexed</div>
+        <div class="stat-value">{{ document.total_chunks }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Indexed At</div>
+        <div class="stat-value" style="font-size:1.1rem; margin-top:12px;">
+            {% if document.indexed_at %}{{ document.indexed_at|date:"M d, Y H:i" }}{% else %}Not indexed{% endif %}
+        </div>
+    </div>
+</div>
+
+{% if document.error_message %}
+<div class="alert alert-danger" style="margin-bottom:20px;">
+    <strong>Processing Error:</strong> {{ document.error_message }}
+</div>
+{% endif %}
+
+<div class="card">
+    <h2 style="margin:0 0 16px; font-size:1.08rem;">Indexed Chunks</h2>
+    {% if chunks %}
+    <div style="display:flex; flex-direction:column; gap:12px;">
+        {% for chunk in chunks %}
+        <div style="border:1px solid var(--border-color); border-radius:var(--radius-sm); padding:14px; background:var(--bg-page);">
+            <div style="display:flex; justify-content:space-between; font-size:0.8rem; color:var(--text-muted); margin-bottom:6px;">
+                <span>
+                    <strong>Chunk #{{ chunk.chunk_index|add:1 }}</strong>
+                    {% if chunk.page_number %} &middot; Page {{ chunk.page_number }}{% endif %}
+                    {% if chunk.section_title %} &middot; {{ chunk.section_title }}{% endif %}
+                </span>
+                <span>Vector ID: {{ chunk.vector_id }} &middot; ~{{ chunk.token_count }} tokens</span>
+            </div>
+            <div style="font-size:0.89rem; white-space:pre-wrap; color:var(--text-primary);">{{ chunk.content }}</div>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px; font-size:0.88rem; color:var(--text-secondary);">
+        <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        <div style="display:flex; gap:8px;">
+            {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}" class="btn btn-secondary btn-sm">Previous</a>
+            {% endif %}
+            {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}" class="btn btn-secondary btn-sm">Next</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="empty-state">No chunks available for this document.</div>
+    {% endif %}
+</div>
+{% endblock %}

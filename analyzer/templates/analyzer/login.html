@@ -1,0 +1,38 @@
+{% extends "analyzer/base.html" %}
+{% block title %}Login | Financial Report Analyzer{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+    <div class="auth-card">
+        <h1>Welcome back</h1>
+        <p class="subtitle">Sign in to access your financial documents and AI analyst.</p>
+
+        <form method="post" novalidate>
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+            <div class="alert alert-danger" style="margin-bottom: 16px;">
+                {{ form.non_field_errors }}
+            </div>
+            {% endif %}
+
+            <div class="form-group">
+                <label for="{{ form.username.id_for_label }}">Username</label>
+                {{ form.username }}
+                {% if form.username.errors %}<div class="form-error">{{ form.username.errors|striptags }}</div>{% endif %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.password.id_for_label }}">Password</label>
+                {{ form.password }}
+                {% if form.password.errors %}<div class="form-error">{{ form.password.errors|striptags }}</div>{% endif %}
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width:100%; margin-top:8px;">Sign In</button>
+        </form>
+
+        <p style="margin-top: 18px; font-size: 0.88rem; color: var(--text-secondary); text-align: center;">
+            Don't have an account? <a href="{% url 'analyzer:register' %}">Create one</a>
+        </p>
+    </div>
+</div>
+{% endblock %}

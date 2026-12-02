@@ -1,0 +1,148 @@
+{% extends "analyzer/base.html" %}
+{% block title %}Documents | Financial Report Analyzer{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Documents</h1>
+        <p class="page-subtitle">Manage your uploaded financial documents and their FAISS vector embeddings.</p>
+    </div>
+    <a href="{% url 'analyzer:chat' %}" class="btn btn-primary">Ask AI Chatbot</a>
+</div>
+
+<div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload financial document">
+    <input type="file" id="dropzone-input" accept=".pdf,.docx,.xlsx,.csv,.txt" hidden>
+    <div class="dropzone-icon">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    </div>
+    <div class="dropzone-title">Drag &amp; drop a file here, or click to upload</div>
+    <div class="dropzone-hint">PDF, DOCX, XLSX, CSV, TXT &middot; Max {{ max_upload_mb }} MB</div>
+    <div class="upload-status" id="upload-status"></div>
+</div>
+
+<div class="card">
+    <div class="toolbar">
+        <form method="get" action="{% url 'analyzer:documents' %}" class="search-form">
+            <input type="text" name="q" value="{{ search_query }}" placeholder="Search by file name or type..." class="input">
+            <select name="status" class="input" style="max-width: 150px;">
+                <option value="">All statuses</option>
+                <option value="indexed" {% if status_filter == "indexed" %}selected{% endif %}>Indexed</option>
+                <option value="processing" {% if status_filter == "processing" %}selected{% endif %}>Processing</option>
+                <option value="failed" {% if status_filter == "failed" %}selected{% endif %}>Failed</option>
+            </select>
+            <button type="submit" class="btn btn-secondary">Filter</button>
+        </form>
+    </div>
+
+    {% if documents %}
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>File Name</th>
+                    <th>Type</th>
+                    <th>Upload Date</th>
+                    <th>Size</th>
+                    <th>Status</th>
+                    <th>Chunks Indexed</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for doc in documents %}
+                <tr>
+                    <td><a href="{% url 'analyzer:document_detail' doc.id %}">{{ doc.original_name }}</a></td>
+                    <td><span class="badge badge-type">{{ doc.file_type }}</span></td>
+                    <td>{{ doc.uploaded_at|date:"M d, Y H:i" }}</td>
+                    <td>{{ doc.file_size_display }}</td>
+                    <td><span class="badge badge-{{ doc.processing_status }}">{{ doc.processing_status }}</span></td>
+                    <td>{{ doc.total_chunks }}</td>
+                    <td style="display:flex; gap:6px;">
+                        <a href="{% url 'analyzer:document_detail' doc.id %}" class="btn btn-secondary btn-sm">View</a>
+                        <form method="post" action="{% url 'analyzer:document_delete' doc.id %}" onsubmit="return confirm('Delete this document and remove its vectors from FAISS?');" style="margin:0;">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{% url 'analyzer:documents' %}">
+                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px; font-size:0.88rem; color:var(--text-secondary);">
+        <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        <div style="display:flex; gap:8px;">
+            {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}&q={{ search_query }}&status={{ status_filter }}" class="btn btn-secondary btn-sm">Previous</a>
+            {% endif %}
+            {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}&q={{ search_query }}&status={{ status_filter }}" class="btn btn-secondary btn-sm">Next</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="empty-state">
+        No matching documents found.
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("dropzone-input");
+    const statusEl = document.getElementById("upload-status");
+    const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute("content");
+
+    if (!dropzone || !fileInput) return;
+
+    async function uploadFile(file) {
+        statusEl.textContent = `Uploading and indexing "${file.name}"...`;
+        statusEl.style.color = "var(--accent)";
+        const formData = new FormData();
+        formData.append("file", file);
+
+        try {
+            const res = await fetch("{% url 'analyzer:document_upload' %}", {
+                method: "POST",
+                headers: { "X-CSRFToken": csrfToken, "X-Requested-With": "XMLHttpRequest" },
+                body: formData
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+                statusEl.textContent = data.error || "Upload failed.";
+                statusEl.style.color = "var(--danger)";
+                return;
+            }
+            statusEl.textContent = `Indexed "${data.document.original_name}" (${data.document.total_chunks} chunks).`;
+            statusEl.style.color = "var(--success)";
+            setTimeout(() => window.location.reload(), 600);
+        } catch (err) {
+            statusEl.textContent = "Network error during upload.";
+            statusEl.style.color = "var(--danger)";
+        }
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", () => {
+        if (fileInput.files[0]) uploadFile(fileInput.files[0]);
+    });
+    dropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+        if (e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]);
+    });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>{% block title %}Financial Report Analyzer{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'analyzer/css/style.css' %}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+{% block body %}
+<header class="topbar">
+    <div class="topbar-inner">
+        <a href="{% url 'analyzer:dashboard' %}" class="brand">
+            <span class="brand-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 3v18h18"/>
+                    <path d="m19 9-5 5-4-4-3 3"/>
+                </svg>
+            </span>
+            <span>Financial Report Analyzer</span>
+        </a>
+
+        {% if user.is_authenticated %}
+        <nav class="nav-links" aria-label="Main navigation">
+            <a href="{% url 'analyzer:dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">Dashboard</a>
+            <a href="{% url 'analyzer:documents' %}" class="nav-link {% if request.resolver_match.url_name == 'documents' or request.resolver_match.url_name == 'document_detail' %}active{% endif %}">Documents</a>
+            <a href="{% url 'analyzer:chat' %}" class="nav-link {% if request.resolver_match.url_name == 'chat' or request.resolver_match.url_name == 'chat_session' %}active{% endif %}">AI Chatbot</a>
+        </nav>
+        <div class="topbar-user">
+            <span class="user-pill">{{ user.username }}</span>
+            <form method="post" action="{% url 'analyzer:logout' %}" style="margin:0;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-secondary btn-sm">Logout</button>
+            </form>
+        </div>
+        {% else %}
+        <div class="nav-links">
+            <a href="{% url 'analyzer:login' %}" class="nav-link">Login</a>
+            <a href="{% url 'analyzer:register' %}" class="btn btn-primary btn-sm">Sign Up</a>
+        </div>
+        {% endif %}
+    </div>
+</header>
+
+<main class="container">
+    {% if messages %}
+    <div class="alerts">
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+</main>
+{% endblock %}
+
+{% block extra_js %}{% endblock %}
+</body>
+</html>
