@@ -47,7 +47,8 @@
     }
 
     /**
-     * Safely render plain/markdown-like text into DOM nodes without inserting raw HTML.
+     * Safely render Markdown text into DOM nodes without inserting raw HTML.
+     * Supports headings, tables, fenced code blocks, blockquotes, hr, lists, bold, italic, and inline code.
      */
     function renderSafeFormattedText(text) {
         const container = document.createElement("div");
@@ -57,8 +58,7 @@
         let currentList = null;
 
         function appendInlineFormatted(parent, lineText) {
-            // Split by **bold** or `code` safely
-            const tokenRegex = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+            const tokenRegex = /(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`]+`)/g;
             let lastIndex = 0;
             let match;
             while ((match = tokenRegex.exec(lineText)) !== null) {
@@ -72,6 +72,10 @@
                     const strong = document.createElement("strong");
                     strong.textContent = token.slice(2, -2);
                     parent.appendChild(strong);
+                } else if (token.startsWith("*") && token.endsWith("*")) {
+                    const em = document.createElement("em");
+                    em.textContent = token.slice(1, -1);
+                    parent.appendChild(em);
                 } else if (token.startsWith("`") && token.endsWith("`")) {
                     const code = document.createElement("code");
                     code.textContent = token.slice(1, -1);
@@ -84,11 +88,101 @@
             }
         }
 
-        for (const rawLine of lines) {
-            const line = rawLine.trimEnd();
-            const bulletMatch = line.match(/^\s*[-*]\s+(.*)$/);
-            const numMatch = line.match(/^\s*\d+\.\s+(.*)$/);
+        function parseTableRow(line) {
+            let trimmed = line.trim();
+            if (trimmed.startsWith("|")) trimmed = trimmed.slice(1);
+            if (trimmed.endsWith("|")) trimmed = trimmed.slice(0, -1);
+            return trimmed.split("|").map((cell) => cell.trim());
+        }
 
+        function isTableSeparator(line) {
+            const trimmed = line.trim();
+            return /^\|?(\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?$/.test(trimmed);
+        }
+
+        let i = 0;
+        while (i < lines.length) {
+            const rawLine = lines[i];
+            const line = rawLine.trimEnd();
+
+            // Fenced code blocks ```
+            if (line.trim().startsWith("```")) {
+                currentList = null;
+                const codeLines = [];
+                i++;
+                while (i < lines.length && !lines[i].trim().startsWith("```")) {
+                    codeLines.push(lines[i]);
+                    i++;
+                }
+                const pre = document.createElement("pre");
+                const code = document.createElement("code");
+                code.textContent = codeLines.join("\n");
+                pre.appendChild(code);
+                container.appendChild(pre);
+                i++;
+                continue;
+            }
+
+            // Markdown tables
+            if (
+                line.includes("|") &&
+                i + 1 < lines.length &&
+                isTableSeparator(lines[i + 1])
+            ) {
+                currentList = null;
+                const tableWrap = document.createElement("div");
+                tableWrap.className = "msg-table-wrap";
+                const table = document.createElement("table");
+                const thead = document.createElement("thead");
+                const headRow = document.createElement("tr");
+                for (const cellText of parseTableRow(line)) {
+                    const th = document.createElement("th");
+                    appendInlineFormatted(th, cellText);
+                    headRow.appendChild(th);
+                }
+                thead.appendChild(headRow);
+                table.appendChild(thead);
+
+                const tbody = document.createElement("tbody");
+                i += 2; // Skip header and separator row
+                while (i < lines.length && lines[i].trim().includes("|") && lines[i].trim() !== "") {
+                    const tr = document.createElement("tr");
+                    for (const cellText of parseTableRow(lines[i])) {
+                        const td = document.createElement("td");
+                        appendInlineFormatted(td, cellText);
+                        tr.appendChild(td);
+                    }
+                    tbody.appendChild(tr);
+                    i++;
+                }
+                table.appendChild(tbody);
+                tableWrap.appendChild(table);
+                container.appendChild(tableWrap);
+                continue;
+            }
+
+            // Horizontal rule
+            if (/^\s*([-*_])\1{2,}\s*$/.test(line)) {
+                currentList = null;
+                container.appendChild(document.createElement("hr"));
+                i++;
+                continue;
+            }
+
+            // Blockquote
+            const quoteMatch = line.match(/^\s*>\s?(.*)$/);
+            if (quoteMatch) {
+                currentList = null;
+                const bq = document.createElement("blockquote");
+                appendInlineFormatted(bq, quoteMatch[1]);
+                container.appendChild(bq);
+                i++;
+                continue;
+            }
+
+            // Lists
+            const bulletMatch = line.match(/^\s*[-*+]\s+(.*)$/);
+            const numMatch = line.match(/^\s*\d+\.\s+(.*)$/);
             if (bulletMatch || numMatch) {
                 const listTag = bulletMatch ? "ul" : "ol";
                 if (!currentList || currentList.tagName.toLowerCase() !== listTag) {
@@ -98,27 +192,31 @@
                 const li = document.createElement("li");
                 appendInlineFormatted(li, (bulletMatch || numMatch)[1]);
                 currentList.appendChild(li);
+                i++;
                 continue;
             }
 
             currentList = null;
             if (line.trim() === "") {
+                i++;
                 continue;
             }
 
-            const headingMatch = line.match(/^#{1,4}\s+(.*)$/);
+            // Headings (# through ######)
+            const headingMatch = line.match(/^(#{1,6})\s+(.*)$/);
             if (headingMatch) {
-                const h = document.createElement("p");
-                const strong = document.createElement("strong");
-                strong.textContent = headingMatch[1];
-                h.appendChild(strong);
+                const level = Math.min(4, Math.max(2, headingMatch[1].length));
+                const h = document.createElement("h" + level);
+                appendInlineFormatted(h, headingMatch[2]);
                 container.appendChild(h);
+                i++;
                 continue;
             }
 
             const p = document.createElement("p");
             appendInlineFormatted(p, line);
             container.appendChild(p);
+            i++;
         }
 
         if (!container.hasChildNodes()) {
@@ -276,7 +374,7 @@
 
     // Format pre-rendered assistant messages on initial load
     document.querySelectorAll(".js-markdown-msg").forEach((el) => {
-        const raw = el.dataset.raw || "";
+        const raw = el.dataset.raw !== undefined ? el.dataset.raw : el.textContent;
         el.textContent = "";
         el.appendChild(renderSafeFormattedText(raw));
     });

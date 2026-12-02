@@ -122,7 +122,7 @@
                             {% if msg.role == "user" %}
                                 {{ msg.content }}
                             {% else %}
-                                <div class="js-markdown-msg" data-raw="{{ msg.content }}"></div>
+                                <div class="js-markdown-msg">{{ msg.content }}</div>
                                 {% if msg.retrieved_sources %}
                                 <div class="sources-box">
                                     <div class="sources-title">Sources</div>
