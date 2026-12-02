@@ -67,30 +67,18 @@ financial_analyzer/
 
 ---
 
-## Setup & Installation
+## Setup & Installation (using `uv`)
 
-### 1. Create and Activate a Virtual Environment
+This project uses `uv` for dependency management and `uv.lock` for reproducible builds.
+
+### 1. Install Dependencies & Create Virtual Environment
 
 ```bash
 cd financial_analyzer
-python -m venv .venv
+uv sync --locked
 ```
 
-**Windows (PowerShell):**
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-**macOS / Linux:**
-```bash
-source .venv/bin/activate
-```
-
-### 2. Install Dependencies
-
-```bash
-pip install -r requirements.txt
-```
+*(Alternatively, with pip: `python -m venv .venv && pip install -r requirements.txt`)*
 
 ### 3. Configure Environment Variables
 
